@@ -1,0 +1,82 @@
+. <!DOCTYPE html><html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WhatsApp Style Call UI</title>
+<style>
+body { margin:0; font-family: Arial; background:#000; color:white; }#callScreen { position:fixed; top:0; left:0; width:100%; height:100%; background:linear-gradient(#111, #000); }
+
+#remoteVideo { position:absolute; width:100%; height:100%; object-fit:cover; }
+
+#localVideo { position:absolute; top:20px; left:20px; width:120px; height:160px; border-radius:12px; object-fit:cover; border:2px solid white; }
+
+#topBar { position:absolute; top:20px; width:100%; text-align:center; font-size:18px; }
+
+#controls { position:absolute; bottom:40px; width:100%; display:flex; justify-content:center; gap:25px; }
+
+.btn { width:60px; height:60px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:20px; cursor:pointer; }
+
+.gray { background:#2f2f2f; } .red { background:#ef4444; } </style>
+
+</head>
+<body><div id="callScreen"><video id="remoteVideo" autoplay></video> <video id="localVideo" autoplay muted></video>
+
+  <div id="topBar">
+    <div id="usernameDisplay">Connecting...</div>
+    <small>End-to-End Encrypted</small>
+  </div>  <div id="controls">
+    <div class="btn gray" onclick="toggleCamera()">📷</div>
+    <div class="btn gray" onclick="toggleMute()">🎤</div>
+    <div class="btn red" onclick="endCall()">📞</div>
+  </div></div><script src="https://cdn.jsdelivr.net/npm/simple-peer@9/simplepeer.min.js"></script><script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script><script>
+const socket = io("https://YOUR-SIGNALING-SERVER.onrender.com");
+
+let peer;
+let localStream;
+let cameraOn = true;
+let micOn = true;
+
+async function init() {
+  localStream = await navigator.mediaDevices.getUserMedia({ video:true, audio:true });
+  document.getElementById('localVideo').srcObject = localStream;
+}
+init();
+
+function createPeer(initiator) {
+  peer = new SimplePeer({
+    initiator,
+    trickle:false,
+    stream:localStream,
+    config:{ iceServers:[{ urls:'stun:stun.l.google.com:19302' }] }
+  });
+
+  peer.on('signal', data => socket.emit('signal', data));
+
+  peer.on('stream', stream => {
+    document.getElementById('remoteVideo').srcObject = stream;
+    document.getElementById('usernameDisplay').innerText = "Connected";
+  });
+}
+
+socket.on('signal', data => {
+  if (!peer) createPeer(false);
+  peer.signal(data);
+});
+
+function toggleCamera() {
+  cameraOn = !cameraOn;
+  localStream.getVideoTracks()[0].enabled = cameraOn;
+}
+
+function toggleMute() {
+  micOn = !micOn;
+  localStream.getAudioTracks()[0].enabled = micOn;
+}
+
+function endCall() {
+  if (peer) peer.destroy();
+  document.getElementById('remoteVideo').srcObject = null;
+  document.getElementById('usernameDisplay').innerText = "Call Ended";
+}
+</script></body>
+</html>
